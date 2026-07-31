@@ -1,0 +1,66 @@
+// Em products.js
+
+const meusProdutos = [
+    {
+        id: '687ea04cfcc65d99d7010c5e',
+        nome: 'Marmitex Pequena Com Churrasco',
+        preco: 23.90,
+        imagem: 'https://i.ibb.co/0y12DGW3/1.webp'
+    },
+    {
+        id: '687ea04cfcc65d99d7010c61',
+        nome: 'Marmitex Grande Com Churrasco',
+        preco: 28.90,
+        imagem: 'https://i.ibb.co/twcX2zcv/2.webp'
+    },
+    {
+        id: '687ea04cfcc65d99d7010c64',
+        nome: 'Kit Familia 3 Marmitex Grande Com Churrasco',
+        preco: 54.90,
+        imagem: 'https://i.ibb.co/vCMHcVxP/3.webp'
+    },
+    {
+        id: '687ea04cfcc65d99d7010c67',
+        nome: 'Marmitex Grande Com Bife Milanesa',
+        preco: 23.90,
+        imagem: 'https://i.ibb.co/Qt1Rj4k/4.webp'
+    },
+    {
+        id: '687ea04cfcc65d99d7010c6a',
+        nome: 'Marmitex Grande Com Strogonoff',
+        preco: 25.90,
+        imagem: 'https://i.ibb.co/chH0fMGL/5.webp'
+    },
+    {
+        id: '687ea04cfcc65d99d7010c6d',
+        nome: 'Marmitex Grande de Costela Assada',
+        preco: 29.90,
+        imagem: 'https://i.ibb.co/VpQJQBdb/6.webp'
+    },
+    {
+        id: '687ea04cfcc65d99d7010c70',
+        nome: 'Marmitex Grande de Feijoada',
+        preco: 32.90,
+        imagem: 'https://i.ibb.co/jkgtM3qL/7.webp'
+    },
+    {
+        id: '687ea04cfcc65d99d7010c73',
+        nome: 'Marmitex Grande Bife Parmegiana',
+        preco: 29.90,
+        imagem: 'https://i.ibb.co/21DTn4tq/8.webp'
+    }
+];
+
+/**
+ * Função para encontrar produto por ID.
+ * Esta função deve estar disponível globalmente para o script do carrinho poder usá-la.
+ * @param {string} id - O ID do produto a ser encontrado.
+ * @returns {object | undefined} O objeto do produto se encontrado, ou undefined.
+ */
+function encontrarProdutoPorId(id) {
+    if (typeof meusProdutos === 'undefined') {
+        console.error("A lista 'meusProdutos' não está definida.");
+        return null;
+    }
+    return meusProdutos.find(produto => produto.id === id);
+}

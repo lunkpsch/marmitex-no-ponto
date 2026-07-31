@@ -1,0 +1,147 @@
+<?php
+session_start();
+require_once 'config.php';
+
+header('Content-Type: application/json');
+
+// Recebe o payload do checkout
+$rawInput = file_get_contents('php://input');
+$data = json_decode($rawInput, true);
+
+if (!$data) {
+    echo json_encode(['success' => false, 'message' => 'Payload inválido ou vazio.']);
+    exit;
+}
+
+$nome = isset($data['nome']) ? trim($data['nome']) : 'Cliente';
+$telefone = isset($data['telefone']) ? trim($data['telefone']) : '';
+$email = isset($data['email']) ? trim($data['email']) : 'cliente@marmitex.com';
+$total = isset($data['total']) ? floatval($data['total']) : 0.0;
+
+if ($total <= 0) {
+    // Tenta obter o total do carrinho se vier em outro formato
+    if (isset($data['cart'])) {
+        foreach ($data['cart'] as $item) {
+            $itemPreco = isset($item['preco']) ? floatval($item['preco']) : 0;
+            $itemQtde = isset($item['quantidade']) ? intval($item['quantidade']) : 1;
+            $total += ($itemPreco * $itemQtde);
+        }
+    }
+}
+
+if ($total <= 0) {
+    $total = 23.90; // Valor padrão de fallback
+}
+
+// Guarda dados do usuário na sessão para a próxima etapa (upsell de entrega)
+$_SESSION['dadosUsuario'] = [
+    'nome' => $nome,
+    'telefone' => $telefone,
+    'email' => $email,
+    'cpf' => isset($data['cpf']) ? $data['cpf'] : null
+];
+
+if (GATEWAY === 'mercadopago') {
+    // Limpar valor e formatar para o MP
+    $amount = round($total, 2);
+    
+    $nomeParts = explode(' ', $nome);
+    $firstName = isset($nomeParts[0]) ? $nomeParts[0] : 'Cliente';
+    $lastName = count($nomeParts) > 1 ? end($nomeParts) : 'Silva';
+    
+    $payloadMP = [
+        "transaction_amount" => $amount,
+        "description" => "A Marmitex no Ponto - Pedido",
+        "payment_method_id" => "pix",
+        "payer" => [
+            "email" => $email ?: "cliente@marmitex.com",
+            "first_name" => $firstName,
+            "last_name" => $lastName
+        ]
+    ];
+    
+    if (isset($data['cpf']) && !empty($data['cpf'])) {
+        $payloadMP["payer"]["identification"] = [
+            "type" => "CPF",
+            "number" => preg_replace('/\D/', '', $data['cpf'])
+        ];
+    }
+
+    $ch = curl_init('https://api.mercadopago.com/v1/payments');
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payloadMP));
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Content-Type: application/json',
+        'Authorization: Bearer ' . MERCADOPAGO_ACCESS_TOKEN,
+        'X-Idempotency-Key: ' . uniqid('mp_', true)
+    ]);
+    
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    
+    $resJson = json_decode($response, true);
+    
+    if ($httpCode === 201 && isset($resJson['id'])) {
+        $transactionId = $resJson['id'];
+        $pixCode = $resJson['point_of_interaction']['transaction_data']['qr_code'];
+        $qrCodeBase64 = $resJson['point_of_interaction']['transaction_data']['qr_code_base64'];
+        
+        echo json_encode([
+            "success" => true,
+            "token" => $transactionId,
+            "pixCode" => $pixCode,
+            "qrCodeBase64" => $qrCodeBase64,
+            "data" => [
+                "id" => $transactionId,
+                "payment_code" => $transactionId,
+                "pix" => [
+                    "pix_qrcode_text" => $pixCode,
+                    "qr_code_base64" => $qrCodeBase64
+                ],
+                "customer" => [
+                    "name" => $nome
+                ]
+            ]
+        ]);
+        exit;
+    } else {
+        $errorMsg = isset($resJson['message']) ? $resJson['message'] : 'Erro desconhecido no MercadoPago API.';
+        echo json_encode([
+            "success" => false,
+            "message" => "Erro na API do MercadoPago (HTTP $httpCode): " . $errorMsg
+        ]);
+        exit;
+    }
+} else {
+    // Gateway Simulado (Fallback e Testes)
+    $transactionId = 'sim-' . rand(100000, 999999);
+    
+    // Pix estático gerado para simular o layout de Copia e Cola
+    $fakePix = "00020101021226870014br.gov.bcb.pix2565pix-qr.mercadopago.com/qr/v2/simulado-marmitex-" . $transactionId . "52040000530398654" . sprintf("%.2f", $total) . "5802BR5917Marmitex No Ponto6009Sao Paulo62070503***6304B76E";
+    
+    // Registra a transação simulada na sessão
+    $_SESSION['transacao_' . $transactionId] = [
+        'status' => 'pending',
+        'created_at' => time()
+    ];
+    
+    echo json_encode([
+        "success" => true,
+        "token" => $transactionId,
+        "pixCode" => $fakePix,
+        "data" => [
+            "id" => $transactionId,
+            "payment_code" => $transactionId,
+            "pix" => [
+                "pix_qrcode_text" => $fakePix
+            ],
+            "customer" => [
+                "name" => $nome
+            ]
+        ]
+    ]);
+    exit;
+}
+?>

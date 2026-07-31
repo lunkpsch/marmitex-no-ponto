@@ -1,0 +1,83 @@
+<?php
+session_start();
+require_once 'config.php';
+
+header('Content-Type: application/json');
+
+$transactionId = isset($_GET['id']) ? trim($_GET['id']) : '';
+
+if (empty($transactionId)) {
+    echo json_encode(['success' => false, 'message' => 'ID da transação não informado.']);
+    exit;
+}
+
+// 1. Caso seja transação Simulada
+if (strpos($transactionId, 'sim-') === 0) {
+    $sessionKey = 'transacao_' . $transactionId;
+    
+    if (isset($_SESSION[$sessionKey])) {
+        $createdAt = $_SESSION[$sessionKey]['created_at'];
+        $elapsed = time() - $createdAt;
+        
+        if ($elapsed >= SIMULATION_PAID_DELAY) {
+            $_SESSION[$sessionKey]['status'] = 'paid';
+        }
+        
+        echo json_encode([
+            "success" => true,
+            "status" => $_SESSION[$sessionKey]['status']
+        ]);
+        exit;
+    } else {
+        // Fallback de teste se a sessão expirou
+        echo json_encode([
+            "success" => true,
+            "status" => "paid"
+        ]);
+        exit;
+    }
+}
+
+// 2. Caso seja transação do Mercado Pago
+if (GATEWAY === 'mercadopago') {
+    $ch = curl_init('https://api.mercadopago.com/v1/payments/' . $transactionId);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Authorization: Bearer ' . MERCADOPAGO_ACCESS_TOKEN
+    ]);
+    
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    
+    $resJson = json_decode($response, true);
+    
+    if ($httpCode === 200 && isset($resJson['status'])) {
+        $status = 'pending';
+        if ($resJson['status'] === 'approved') {
+            $status = 'paid';
+        } elseif (in_array($resJson['status'], ['cancelled', 'rejected', 'refunded', 'charged_back'])) {
+            $status = 'failed';
+        }
+        
+        echo json_encode([
+            "success" => true,
+            "status" => $status
+        ]);
+        exit;
+    } else {
+        echo json_encode([
+            "success" => false,
+            "message" => "Erro ao consultar transação no MercadoPago: HTTP $httpCode"
+        ]);
+        exit;
+    }
+}
+
+// Gateway de fallback
+echo json_encode([
+    "success" => true,
+    "status" => "pending"
+]);
+exit;
+?>

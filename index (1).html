@@ -1,0 +1,17 @@
+<?php
+/**
+ * Configuração Geral do Checkout Pix
+ */
+
+// Defina o gateway ativo: 'simulation' (para testes locais sem gastar dinheiro) ou 'mercadopago'
+define('GATEWAY', 'simulation');
+
+// Token de acesso de Produção ou Produção de Testes do Mercado Pago (inicia com APP_USR-...)
+define('MERCADOPAGO_ACCESS_TOKEN', 'APP_USR-XXXXXX-XXXXXX-XXXXXX-XXXXXX');
+
+// Número do WhatsApp para notificações/fallback (opcional, formato com DDI + DDD)
+define('WHATSAPP_NUMBER', '5511999999999');
+
+// Tempo em segundos para o Pix simulado ser aprovado automaticamente (para testes)
+define('SIMULATION_PAID_DELAY', 10);
+?>
